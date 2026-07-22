@@ -1,32 +1,50 @@
 __id__ = "allow_screenshots_url"
 __name__ = "Allow Screenshots (PACLibs by URL)"
-__description__ = "Разрешает скриншоты в защищённых чатах. Пример: PACLibs подгружается по ссылке, без файла рядом."
+__description__ = ("Разрешает скриншоты в защищённых чатах. Пример: PACLibs подгружается по ссылке "
+                   "с проверкой целостности (пин к коммиту + SHA-256). Загружает и исполняет код "
+                   "библиотеки PACLibs из указанного коммита на GitHub.")
 __author__ = "@pacperlar"
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __icon__ = "exteraPlugins/1"
 __min_version__ = "12.5.1"
 
-# --- PACLibs loader (подключение по ссылке) ---
-# Качаем в отдельном потоке: иначе Android кидает NetworkOnMainThreadException.
-import sys, types, threading, urllib.request
+# --- PACLibs secure loader (по ссылке, с проверкой целостности) ---
+# Безопасность:
+#   * URL привязан к КОНКРЕТНОМУ коммиту (неизменяем) — подмена master не сработает.
+#   * SHA-256 скачанного кода сверяется с зашитым хешом; при несовпадении exec НЕ выполняется.
+#   * SSL-сертификат проверяется явно (ssl.create_default_context()).
+#   * Загрузка в отдельном потоке (иначе NetworkOnMainThreadException).
+# Обновление либы: поднять коммит в _URL и хеш в _SHA256 (см. README → Безопасность).
+import sys, types, threading, hashlib, ssl, urllib.request
+
+_PACLIBS_URL = ("https://raw.githubusercontent.com/PacHub228/PACLibs/"
+                "a60fdaab8e88587f85727098c23efb628e8c25fe/paclibs.py")
+_PACLIBS_SHA256 = "d9670f98531112ecd8206481c984216f7e178a59bb0194d23331d4cd0806ab39"
+
 if "paclibs" not in sys.modules:
     _box = {}
 
     def _dl():
         try:
-            _box["src"] = urllib.request.urlopen(
-                "https://raw.githubusercontent.com/PacHub228/PACLibs/master/paclibs.py",
-                timeout=20).read().decode("utf-8")
+            ctx = ssl.create_default_context()
+            req = urllib.request.Request(_PACLIBS_URL, headers={"User-Agent": "paclibs"})
+            _box["data"] = urllib.request.urlopen(req, timeout=20, context=ctx).read()
         except Exception as e:
             _box["err"] = e
 
     _t = threading.Thread(target=_dl)
     _t.start()
     _t.join(25)
-    if "src" not in _box:
-        raise RuntimeError("PACLibs load failed: %r" % _box.get("err"))
+
+    if "data" not in _box:
+        raise RuntimeError("PACLibs: ошибка загрузки: %r" % _box.get("err"))
+
+    _digest = hashlib.sha256(_box["data"]).hexdigest()
+    if _digest != _PACLIBS_SHA256:
+        raise RuntimeError("PACLibs: проверка целостности не пройдена (%s) — код НЕ выполнен" % _digest)
+
     _m = types.ModuleType("paclibs")
-    exec(compile(_box["src"], "paclibs.py", "exec"), _m.__dict__)
+    exec(compile(_box["data"].decode("utf-8"), "paclibs.py", "exec"), _m.__dict__)
     sys.modules["paclibs"] = _m
 # --- конец loader ---
 
