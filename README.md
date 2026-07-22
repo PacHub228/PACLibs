@@ -28,13 +28,22 @@ PACLibs — это **библиотека-инструмент**, а не уст
 
 ```python
 # --- PACLibs loader (подключение по ссылке) ---
-import sys, types, urllib.request
+# Качаем в отдельном потоке: иначе Android кидает NetworkOnMainThreadException.
+import sys, types, threading, urllib.request
 if "paclibs" not in sys.modules:
-    _src = urllib.request.urlopen(
-        "https://raw.githubusercontent.com/PacHub228/PACLibs/master/paclibs.py",
-        timeout=15).read().decode("utf-8")
+    _box = {}
+    def _dl():
+        try:
+            _box["src"] = urllib.request.urlopen(
+                "https://raw.githubusercontent.com/PacHub228/PACLibs/master/paclibs.py",
+                timeout=20).read().decode("utf-8")
+        except Exception as e:
+            _box["err"] = e
+    _t = threading.Thread(target=_dl); _t.start(); _t.join(25)
+    if "src" not in _box:
+        raise RuntimeError("PACLibs load failed: %r" % _box.get("err"))
     _m = types.ModuleType("paclibs")
-    exec(compile(_src, "paclibs.py", "exec"), _m.__dict__)
+    exec(compile(_box["src"], "paclibs.py", "exec"), _m.__dict__)
     sys.modules["paclibs"] = _m
 # --- конец loader ---
 
@@ -42,6 +51,8 @@ from paclibs import PAC
 ```
 
 Библиотека скачивается один раз за сессию: первый плагин её подгружает, остальные переиспользуют уже загруженный модуль из `sys.modules`. Нужен интернет при первом запуске.
+
+> ⚠️ Скачивание вынесено в отдельный поток намеренно. Если сделать `urlopen` прямо в главном потоке загрузки плагина, Android бросит `NetworkOnMainThreadException` и плагин не установится.
 
 ### Способ 2: файлом рядом
 

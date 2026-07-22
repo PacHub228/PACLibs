@@ -7,13 +7,26 @@ __icon__ = "exteraPlugins/1"
 __min_version__ = "12.5.1"
 
 # --- PACLibs loader (подключение по ссылке) ---
-import sys, types, urllib.request
+# Качаем в отдельном потоке: иначе Android кидает NetworkOnMainThreadException.
+import sys, types, threading, urllib.request
 if "paclibs" not in sys.modules:
-    _src = urllib.request.urlopen(
-        "https://raw.githubusercontent.com/PacHub228/PACLibs/master/paclibs.py",
-        timeout=15).read().decode("utf-8")
+    _box = {}
+
+    def _dl():
+        try:
+            _box["src"] = urllib.request.urlopen(
+                "https://raw.githubusercontent.com/PacHub228/PACLibs/master/paclibs.py",
+                timeout=20).read().decode("utf-8")
+        except Exception as e:
+            _box["err"] = e
+
+    _t = threading.Thread(target=_dl)
+    _t.start()
+    _t.join(25)
+    if "src" not in _box:
+        raise RuntimeError("PACLibs load failed: %r" % _box.get("err"))
     _m = types.ModuleType("paclibs")
-    exec(compile(_src, "paclibs.py", "exec"), _m.__dict__)
+    exec(compile(_box["src"], "paclibs.py", "exec"), _m.__dict__)
     sys.modules["paclibs"] = _m
 # --- конец loader ---
 
