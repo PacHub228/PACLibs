@@ -1,0 +1,15 @@
+__id__ = "allow_screenshots_pac"
+__name__ = "Allow Screenshots (PACLibs)"
+__description__ = "Разрешает скриншоты в защищённых чатах. Пример: весь плагин в 3 строки на PACLibs."
+__author__ = "@pacperlar"
+__version__ = "1.0.0"
+__icon__ = "exteraPlugins/1"
+__min_version__ = "12.5.1"
+
+from base_plugin import BasePlugin
+from paclibs import PAC
+
+
+class AllowScreenshotsPlugin(BasePlugin):
+    def on_plugin_load(self):
+        PAC.allow_screenshots(self)

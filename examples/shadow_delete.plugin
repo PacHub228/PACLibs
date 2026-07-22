@@ -1,0 +1,61 @@
+__id__ = "shadow_delete_pac"
+__name__ = "Shadow Delete (PACLibs)"
+__description__ = "Теневой бан чата: .blockuser — удалять новые сообщения чата у себя. Пример работы с командами, хранилищем и удалением на PACLibs."
+__author__ = "@pacperlar"
+__version__ = "1.0.0"
+__icon__ = "exteraPlugins/1"
+__min_version__ = "12.5.1"
+
+from base_plugin import BasePlugin, HookResult
+from paclibs import PAC
+
+KEY = "blocked_chats"
+
+
+class ShadowDeletePlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.blocked = PAC.load_set(self, KEY)
+
+        self.cmds = PAC.Commands()
+        self.cmds.add(".blockuser", self._block)
+        self.cmds.add(".unblockuser", self._unblock)
+
+        self.add_on_send_message_hook()
+        # ловим новые сообщения и удаляем, если чат в бане
+        PAC.hook(self, "org.telegram.messenger.MessagesController",
+                 "processUpdateArray", before=self._on_messages)
+        PAC.hook(self, "org.telegram.messenger.MessagesController",
+                 "updateInterfaceWithMessages", before=self._on_messages)
+
+    def _block(self, params):
+        self.blocked.add(int(params.peer)); PAC.save_set(self, KEY, self.blocked)
+        PAC.success("Чат в теневом бане")
+
+    def _unblock(self, params):
+        self.blocked.discard(int(params.peer)); PAC.save_set(self, KEY, self.blocked)
+        PAC.success("Чат разблокирован")
+
+    def on_send_message_hook(self, account, params) -> HookResult:
+        return self.cmds.process(params)
+
+    def _on_messages(self, param):
+        for arg in (param.args or []):
+            try:
+                if "List" not in arg.getClass().getName() or arg.size() == 0:
+                    continue
+                if not hasattr(arg.get(0), "messageOwner"):
+                    continue
+            except Exception:
+                continue
+            for j in range(arg.size()):
+                m = arg.get(j)
+                if m is None:
+                    continue
+                try:
+                    if m.isOut():
+                        continue
+                except Exception:
+                    pass
+                did = PAC.dialog_id_of(m)
+                if did in self.blocked:
+                    PAC.delete_message(m.getId(), did, revoke=False)
