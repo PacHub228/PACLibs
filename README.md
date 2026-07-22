@@ -22,7 +22,30 @@ PACLibs — это **библиотека-инструмент**, а не уст
 
 ## 🚀 Как подключить
 
-PACLibs — это модуль `paclibs.py`. Положи его рядом со своим плагином и импортируй:
+### Способ 1 (рекомендуется): по ссылке
+
+Скопируй этот блок в начало своего плагина — он сам скачает PACLibs по ссылке и подключит. Файл рядом класть не нужно:
+
+```python
+# --- PACLibs loader (подключение по ссылке) ---
+import sys, types, urllib.request
+if "paclibs" not in sys.modules:
+    _src = urllib.request.urlopen(
+        "https://raw.githubusercontent.com/PacHub228/PACLibs/master/paclibs.py",
+        timeout=15).read().decode("utf-8")
+    _m = types.ModuleType("paclibs")
+    exec(compile(_src, "paclibs.py", "exec"), _m.__dict__)
+    sys.modules["paclibs"] = _m
+# --- конец loader ---
+
+from paclibs import PAC
+```
+
+Библиотека скачивается один раз за сессию: первый плагин её подгружает, остальные переиспользуют уже загруженный модуль из `sys.modules`. Нужен интернет при первом запуске.
+
+### Способ 2: файлом рядом
+
+Скачай [`paclibs.py`](paclibs.py), положи рядом со своим плагином и просто импортируй:
 
 ```python
 from paclibs import PAC
@@ -124,7 +147,8 @@ from paclibs import Header, Switch, Input, Text, Divider
 
 В папке [`examples/`](examples):
 
-- [`allow_screenshots.plugin`](examples/allow_screenshots.plugin) — разрешить скриншоты (3 строки).
+- [`allow_screenshots_url.plugin`](examples/allow_screenshots_url.plugin) — разрешить скриншоты, PACLibs **по ссылке** (файл рядом не нужен).
+- [`allow_screenshots.plugin`](examples/allow_screenshots.plugin) — то же, но с `paclibs.py` рядом (3 строки).
 - [`shadow_delete.plugin`](examples/shadow_delete.plugin) — теневое удаление сообщений чата (команды + хранилище + удаление).
 
 ## 📄 Лицензия

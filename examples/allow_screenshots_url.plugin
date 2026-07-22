@@ -1,0 +1,26 @@
+__id__ = "allow_screenshots_url"
+__name__ = "Allow Screenshots (PACLibs by URL)"
+__description__ = "Разрешает скриншоты в защищённых чатах. Пример: PACLibs подгружается по ссылке, без файла рядом."
+__author__ = "@pacperlar"
+__version__ = "1.0.0"
+__icon__ = "exteraPlugins/1"
+__min_version__ = "12.5.1"
+
+# --- PACLibs loader (подключение по ссылке) ---
+import sys, types, urllib.request
+if "paclibs" not in sys.modules:
+    _src = urllib.request.urlopen(
+        "https://raw.githubusercontent.com/PacHub228/PACLibs/master/paclibs.py",
+        timeout=15).read().decode("utf-8")
+    _m = types.ModuleType("paclibs")
+    exec(compile(_src, "paclibs.py", "exec"), _m.__dict__)
+    sys.modules["paclibs"] = _m
+# --- конец loader ---
+
+from base_plugin import BasePlugin
+from paclibs import PAC
+
+
+class AllowScreenshotsPlugin(BasePlugin):
+    def on_plugin_load(self):
+        PAC.allow_screenshots(self)
